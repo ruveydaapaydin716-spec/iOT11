@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evim Güvenli mi? · Kutu 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#ffffff,#0f1a3a);--ink:light-dark(#0b1f4b,#e8ecf7);--soft:light-dark(#4a5878,#a9b4d0);--line:light-dark(#dfe4ef,#22305a);--band:#0b1f4b;--ok:#0b1f4b;--warn:#f0a202;--bad:#e0115f;--accent:#e0115f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Red Hat Display",system-ui,sans-serif;margin:0}
+button,input{font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:14px;background:rgba(255,255,255,.14);color:#fff}
+.pill i{width:9px;height:9px;border-radius:50%;background:#9aa5c0;display:inline-block}
+.pill.on i{background:#7be0a0}.pill.off i{background:#ff6b8f}.pill.wait i{background:#f0c95a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-block:16px}
+header h1{font-size:22px;font-weight:700}
+header h1 span{font-weight:500;opacity:.75}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Evim Güvenli mi? <span>· Kutu 1</span></h1>
+    <div class="pills">
+      <span class="pill wait" id="baglantiPill"><i></i><span id="baglantiYazi">Panel bağlı değil</span></span>
+      <span class="pill wait" id="kutuPill"><i></i><span id="kutuYazi">Kutu: bilinmiyor</span></span>
+    </div>
+  </div>
+</header>
+
+<style>
+#giris{background:var(--band);color:#fff;padding:8px 0 40px}
+#giris form{display:grid;gap:12px;max-width:420px}
+#giris p{margin:0 0 4px;color:#c9d3ee}
+#giris label{display:grid;gap:4px;font-size:14px}
+#giris input{padding:12px;border-radius:8px;border:0;font-size:16px;color:#0b1f4b;background:#fff}
+#giris button{padding:12px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:500;font-size:16px;cursor:pointer;min-height:44px}
+#girisHata{color:#ffb3c6;min-height:1.4em;margin:0}
+#giris .not{font-size:13px;color:#9fb0dd}
+</style>
+<section id="giris">
+  <div class="wrap">
+    <form id="girisForm" autocomplete="on">
+      <p>Kutunun canlı verilerini görmek ve komut göndermek için EMQX panel kullanıcısıyla giriş yap.</p>
+      <label>Kullanıcı adı <input id="kullanici" name="username" autocomplete="username" required></label>
+      <label>Şifre <input id="sifre" name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" id="girisDugme">Bağlan</button>
+      <p id="girisHata" role="alert"></p>
+      <p class="not">Şifre bu sayfanın kodunda saklanmaz ve hiçbir yere kaydedilmez; bağlantı TLS ile şifrelidir (wss, port 8084).</p>
+    </form>
+  </div>
+</section>
+
+<main id="panel" hidden>
+
+<style>
+#hal{color:#fff;background:var(--ok);transition:background .3s}
+#hal.sarsinti{background:#b37400}
+#hal.tehlike{background:var(--bad)}
+#hal .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;padding-block:28px 32px;align-items:end}
+#halBaslik{font-size:clamp(40px,8vw,72px);line-height:1.02;font-weight:700}
+#halAlt{font-size:18px;margin-top:8px;opacity:.92}
+#tazelik{font-size:14px;opacity:.85;margin-top:12px}
+#tazelik.eski{opacity:1;font-weight:500;color:#ffe08a}
+.mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mini div{background:rgba(255,255,255,.12);border-radius:10px;padding:12px}
+.mini b{display:block;font-family:"Red Hat Display",sans-serif;font-size:30px;line-height:1.1}
+.mini span{font-size:13px;opacity:.85}
+@media(max-width:760px){#hal .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="hal">
+  <div class="wrap">
+    <div>
+      <div id="halBaslik" class="big">Bekleniyor</div>
+      <div id="halAlt">Kutudan ilk ölçüm bekleniyor.</div>
+      <div id="tazelik">Henüz veri gelmedi.</div>
+    </div>
+    <div class="mini">
+      <div><b id="vSicaklik">–</b><span>Sıcaklık (°C)</span></div>
+      <div><b id="vNem">–</b><span>Nem (%)</span></div>
+      <div><b id="vGaz">–</b><span>Gaz sensörü (V)</span></div>
+      <div><b id="vSu">–</b><span>Su</span></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.izgara{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;padding-block:24px}
+@media(max-width:900px){.izgara{grid-template-columns:minmax(0,1fr)}}
+.kart{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.kart h2{font-size:20px;font-weight:700;margin-bottom:4px}
+.kart .alt{color:var(--soft);font-size:14px;margin:0 0 14px}
+#grafik{width:100%;height:170px;display:block}
+.satir{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:var(--soft);margin-top:8px}
+.bar{height:14px;border-radius:7px;background:var(--line);position:relative;overflow:hidden;margin-top:6px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ok);border-radius:7px;transition:width .4s}
+.bar.yuksek i{background:var(--bad)}
+.bar s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--accent)}
+</style>
+<div class="wrap izgara">
+  <section class="kart" aria-labelledby="sarsintiBaslik">
+    <h2 id="sarsintiBaslik">Sarsıntı</h2>
+    <p class="alt">Her 5 saniyede ölçülen en büyük sarsıntı (g). Kesikli çizgi alarm eşiği.</p>
+    <svg id="grafik" role="img" aria-label="Son ölçümlerde sarsıntı grafiği"></svg>
+    <div class="satir"><span>Son: <b id="vSarsinti">–</b> g</span><span>Eşik: <b id="vEsik">–</b> g</span><span id="grafikAralik">Son 5 dakika</span></div>
+    <h2 style="margin-top:22px">Gaz</h2>
+    <p class="alt">0–5 V arası. Kırmızı çizgi alarm eşiği (3,5 V).</p>
+    <div class="bar" id="gazBar"><i id="gazDolu" style="width:0%"></i><s style="left:70%"></s></div>
+  </section>
+
+<style>
+.dugmeler{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dugmeler button,.esik button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-weight:500;padding:10px}
+.dugmeler button:hover,.esik button:hover{border-color:var(--ink)}
+.dugmeler button.ana{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid #f0a202;outline-offset:2px}
+.esik{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;align-items:end}
+.esik label{display:grid;gap:4px;font-size:14px;color:var(--soft);flex:1 1 140px}
+.esik input{padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;width:100%}
+#cevap{margin-top:16px;padding:12px;border-radius:10px;background:var(--bg);font-size:15px;min-height:48px}
+#cevap.hata{color:var(--bad)}
+</style>
+  <section class="kart" aria-labelledby="kontrolBaslik">
+    <h2 id="kontrolBaslik">Kontrol</h2>
+    <p class="alt">Komutlar MQTT ile kutuya gider (QoS 1). Kutu her komuta cevap verir.</p>
+    <div class="dugmeler">
+      <button class="ana" data-komut="sus">Alarmı sustur</button>
+      <button data-komut="ses">Sesli uyarı</button>
+      <button data-komut="durum">Ölçüm iste</button>
+      <button data-komut="test">Telegram testi</button>
+    </div>
+    <form class="esik" id="esikForm" novalidate>
+      <label>Sarsıntı eşiği (g, 0,05–2,00) <input id="esikGiris" type="number" step="0.01" min="0.05" max="2" inputmode="decimal" placeholder="0.20"></label>
+      <button type="submit">Eşiği kaydet</button>
+    </form>
+    <div id="cevap" aria-live="polite">Kutunun cevabı burada görünecek.</div>
+  </section>
+</div>
+
+<style>
+#gunluk{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto}
+#gunluk li{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+#gunluk li:first-child{border-top:0}
+#gunluk time{color:var(--soft);font-variant-numeric:tabular-nums}
+#gunluk li.kirmizi span{color:var(--bad);font-weight:500}
+#gunluk li.sari span{color:light-dark(#8a5a00,#f0c95a);font-weight:500}
+footer{color:var(--soft);font-size:13px;padding:8px 0 32px}
+footer a{color:inherit}
+</style>
+<div class="wrap">
+  <section class="kart" aria-labelledby="gunlukBaslik">
+    <h2 id="gunlukBaslik">Olay günlüğü</h2>
+    <p class="alt">Kutudan gelen olaylar, komut cevapları ve bağlantı değişiklikleri. En yeni en üstte.</p>
+    <ul id="gunluk"></ul>
+  </section>
+</div>
+<footer class="wrap">
+  Veriler EMQX Serverless üzerinden canlı gelir (evim/kutu1/#). Uzun dönem grafikler ThingSpeak kanalındadır.
+  <button id="cikis" style="margin-left:8px;background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0">Çıkış yap</button>
+</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js"></script>
+<script>
+{
+const SUNUCU = 'wss://h226a182.aka.us-east-1.emqxsl.com:8084/mqtt';
+const KOK = 'evim/kutu1/';
+const GAZ_ESIGI = 3.5;
+const $ = id => document.getElementById(id);
+
+let istemci = null;
+let sonVeriZamani = 0;
+let kutuCevrimici = null;
+let sarsintilar = [];
+let esik = 0.20;
+
+const saat = () => new Date().toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+
+function gunlugeYaz(metin, tur) {
+  const li = document.createElement('li');
+  if (tur) li.className = tur;
+  const t = document.createElement('time');
+  t.textContent = saat();
+  const s = document.createElement('span');
+  s.textContent = metin;
+  li.append(t, s);
+  $('gunluk').prepend(li);
+  while ($('gunluk').children.length > 80) $('gunluk').lastChild.remove();
+}
+
+function pill(id, yaziId, durum, yazi) {
+  $(id).className = 'pill ' + durum;
+  $(yaziId).textContent = yazi;
+}
+
+function halGoster(hal, neden) {
+  const h = $('hal');
+  h.classList.remove('sarsinti', 'tehlike');
+  if (hal === 1) {
+    h.classList.add('sarsinti');
+    $('halBaslik').textContent = 'SARSINTI';
+    $('halAlt').textContent = 'Sarsıntı sürüyor. Bitince kutu evi kontrol edecek.';
+  } else if (hal === 2) {
+    h.classList.add('tehlike');
+    $('halBaslik').textContent = 'TEHLİKE' + (neden ? ': ' + neden : '');
+    $('halAlt').textContent = 'Kutu alarm veriyor. Gerekirse "Alarmı sustur" ile sesi kapatın.';
+  } else if (hal === 0) {
+    $('halBaslik').textContent = 'NORMAL';
+    $('halAlt').textContent = 'Sarsıntı, gaz ve su için tehlike yok.';
+  }
+}
+
+function sayi(x, basamak) {
+  return (typeof x === 'number' && isFinite(x)) ? x.toFixed(basamak).replace('.', ',') : '–';
+}
+
+function grafikCiz() {
+  const svg = $('grafik');
+  const g = svg.clientWidth || 600, y = svg.clientHeight || 170;
+  const ust = Math.max(esik * 1.6, ...sarsintilar, 0.05);
+  const px = i => sarsintilar.length < 2 ? 0 : i * (g - 8) / (59) + 4;
+  const py = v => y - 6 - (v / ust) * (y - 16);
+  const esikY = py(esik);
+  let noktalar = sarsintilar.map((v, i) => px(i + (60 - sarsintilar.length)).toFixed(1) + ',' + py(v).toFixed(1)).join(' ');
+  svg.innerHTML =
+    '<line x1="0" x2="' + g + '" y1="' + (y - 6) + '" y2="' + (y - 6) + '" stroke="currentColor" stroke-opacity=".2"/>' +
+    '<line x1="0" x2="' + g + '" y1="' + esikY + '" y2="' + esikY + '" stroke="#e0115f" stroke-dasharray="6 5" stroke-width="1.5"/>' +
+    '<text x="' + (g - 4) + '" y="' + (esikY - 6) + '" text-anchor="end" font-size="12" fill="#e0115f">eşik ' + sayi(esik, 2) + ' g</text>' +
+    (noktalar ? '<polyline points="' + noktalar + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' : '<text x="8" y="24" font-size="13" fill="currentColor" opacity=".6">Veri bekleniyor…</text>');
+}
+const gozlemci = new ResizeObserver(grafikCiz);
+gozlemci.observe($('grafik'));
+
+function sensorIsle(v) {
+  sonVeriZamani = Date.now();
+  $('vSicaklik').textContent = sayi(v.sicaklik, 1);
+  $('vNem').textContent = sayi(v.nem, 0);
+  $('vGaz').textContent = sayi(v.gaz, 2);
+  $('vSu').textContent = v.su === 1 ? 'VAR' : (v.su === 0 ? 'Yok' : '–');
+  $('vSarsinti').textContent = sayi(v.sarsinti, 3);
+  if (typeof v.esik === 'number') {
+    esik = v.esik;
+    $('vEsik').textContent = sayi(v.esik, 2);
+  }
+  if (typeof v.gaz === 'number') {
+    $('gazDolu').style.width = Math.min(100, v.gaz / 5 * 100) + '%';
+    $('gazBar').classList.toggle('yuksek', v.gaz > GAZ_ESIGI);
+  }
+  if (typeof v.sarsinti === 'number') {
+    sarsintilar.push(v.sarsinti);
+    if (sarsintilar.length > 60) sarsintilar.shift();
+  }
+  const neden = v.su === 1 ? 'SU' : (v.gaz > GAZ_ESIGI ? 'GAZ' : '');
+  if (v.hal === 0 || v.hal === 1 || v.hal === 2) halGoster(v.hal, neden);
+  grafikCiz();
+}
+
+function olayIsle(o, saklanmis) {
+  const on = saklanmis ? 'Son kayıtlı olay: ' : '';
+  if (o.olay === 'sarsinti') {
+    gunlugeYaz(on + 'Sarsıntı algılandı (' + o.detay + ')', 'sari');
+    if (!saklanmis) halGoster(1);
+  } else if (o.olay === 'tehlike') {
+    gunlugeYaz(on + 'TEHLİKE: ' + o.detay, 'kirmizi');
+    if (!saklanmis) halGoster(2, o.detay);
+  } else if (o.olay === 'kontrol') {
+    gunlugeYaz(on + 'Sarsıntı sonrası kontrol: ' + (o.detay === 'guvenli' ? 'GÜVENLİ' : o.detay));
+    if (!saklanmis) halGoster(0);
+  } else if (o.olay === 'tehlike_bitti') {
+    gunlugeYaz(on + 'Tehlike geçti');
+    if (!saklanmis) halGoster(0);
+  } else {
+    gunlugeYaz(on + 'Olay: ' + String(o.olay));
+  }
+}
+
+function mesajIsle(konu, metin, saklanmis) {
+  const alt = konu.slice(KOK.length);
+  if (alt === 'durum') {
+    kutuCevrimici = metin === 'cevrimici';
+    pill('kutuPill', 'kutuYazi', kutuCevrimici ? 'on' : 'off', kutuCevrimici ? 'Kutu çevrimiçi' : 'Kutu çevrimdışı');
+    if (!saklanmis) gunlugeYaz(kutuCevrimici ? 'Kutu internete bağlandı' : 'Kutunun bağlantısı koptu (son vasiyet mesajı)', kutuCevrimici ? '' : 'kirmizi');
+    return;
+  }
+  if (alt === 'iyiyim') {
+    gunlugeYaz('💚 Evdekiler iyi: kutunun butonuna basıldı');
+    return;
+  }
+  if (alt === 'komut') return;
+  let veri;
+  try {
+    veri = JSON.parse(metin);
+  } catch (e) {
+    gunlugeYaz('Hatalı veri alındı (' + alt + '), yok sayıldı', 'sari');
+    return;
+  }
+  if (alt === 'sensor') sensorIsle(veri);
+  else if (alt === 'olay') olayIsle(veri, saklanmis);
+  else if (alt === 'cevap') {
+    const bilinmiyor = /bilinmeyen|gecersiz/.test(String(veri.sonuc));
+    $('cevap').className = bilinmiyor ? 'hata' : '';
+    $('cevap').textContent = saat() + ' · ' + veri.komut + ' → ' + veri.sonuc;
+    gunlugeYaz('Kutu cevabı: ' + veri.komut + ' → ' + veri.sonuc, bilinmiyor ? 'sari' : '');
+  }
+}
+
+function komutGonder(komut) {
+  if (!istemci || !istemci.connected) {
+    $('cevap').className = 'hata';
+    $('cevap').textContent = 'Panel bağlı değil; komut gönderilemedi.';
+    return;
+  }
+  istemci.publish(KOK + 'komut', komut, {qos: 1}, hata => {
+    if (hata) {
+      $('cevap').className = 'hata';
+      $('cevap').textContent = 'Komut gönderilemedi: ' + hata.message;
+    }
+  });
+  $('cevap').className = '';
+  $('cevap').textContent = saat() + ' · "' + komut + '" gönderildi, kutunun cevabı bekleniyor…' + (kutuCevrimici === false ? ' (Kutu çevrimdışı görünüyor; komut ulaşmayabilir.)' : '');
+  gunlugeYaz('Komut gönderildi: ' + komut);
+}
+
+function baglan(kullanici, sifre) {
+  if (typeof mqtt === 'undefined') {
+    $('girisHata').textContent = 'MQTT kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.';
+    return;
+  }
+  $('girisHata').textContent = '';
+  $('girisDugme').disabled = true;
+  $('girisDugme').textContent = 'Bağlanıyor…';
+  pill('baglantiPill', 'baglantiYazi', 'wait', 'Bağlanıyor…');
+  istemci = mqtt.connect(SUNUCU, {
+    username: kullanici,
+    password: sifre,
+    clientId: 'panel-' + Math.random().toString(16).slice(2, 10),
+    clean: true,
+    reconnectPeriod: 5000,
+    connectTimeout: 10000
+  });
+  let ilkBaglanti = true;
+  const zamanAsimi = setTimeout(() => {
+    if (ilkBaglanti && istemci) {
+      istemci.end(true);
+      $('girisHata').textContent = 'Bağlanılamadı. İnternet bağlantını kontrol et ve tekrar dene.';
+      $('girisDugme').disabled = false;
+      $('girisDugme').textContent = 'Bağlan';
+      pill('baglantiPill', 'baglantiYazi', 'off', 'Panel bağlı değil');
+    }
+  }, 15000);
+  istemci.on('connect', () => {
+    clearTimeout(zamanAsimi);
+    pill('baglantiPill', 'baglantiYazi', 'on', 'Panel bağlı');
+    istemci.subscribe(KOK + '#', {qos: 1});
+    if (ilkBaglanti) {
+      ilkBaglanti = false;
+      $('giris').hidden = true;
+      $('panel').hidden = false;
+      try { localStorage.setItem('evimKullanici', kullanici); } catch (e) {}
+      gunlugeYaz('Panel EMQX\'e bağlandı');
+      grafikCiz();
+    } else {
+      gunlugeYaz('Panel yeniden bağlandı');
+    }
+  });
+  istemci.on('reconnect', () => pill('baglantiPill', 'baglantiYazi', 'wait', 'Yeniden bağlanıyor…'));
+  istemci.on('offline', () => {
+    pill('baglantiPill', 'baglantiYazi', 'off', 'Panel bağlı değil');
+    if (!ilkBaglanti) gunlugeYaz('Panelin bağlantısı koptu, yeniden denenecek', 'sari');
+  });
+  istemci.on('error', hata => {
+    const yetki = hata.code === 4 || hata.code === 5 || hata.code === 134 || hata.code === 135 || /not authori|bad user|password/i.test(hata.message);
+    if (ilkBaglanti) {
+      clearTimeout(zamanAsimi);
+      $('girisHata').textContent = yetki ? 'Kullanıcı adı ya da şifre hatalı.' : 'Bağlanılamadı: ' + hata.message;
+      istemci.end(true);
+      $('girisDugme').disabled = false;
+      $('girisDugme').textContent = 'Bağlan';
+      pill('baglantiPill', 'baglantiYazi', 'off', 'Panel bağlı değil');
+    }
+  });
+  istemci.on('message', (konu, veri, paket) => mesajIsle(konu, veri.toString(), paket && paket.retain));
+}
+
+$('girisForm').addEventListener('submit', e => {
+  e.preventDefault();
+  baglan($('kullanici').value.trim(), $('sifre').value);
+  $('sifre').value = '';
+});
+
+document.querySelectorAll('[data-komut]').forEach(b => b.addEventListener('click', () => komutGonder(b.dataset.komut)));
+
+$('esikForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const deger = parseFloat(String($('esikGiris').value).replace(',', '.'));
+  if (!(deger >= 0.05 && deger <= 2)) {
+    $('cevap').className = 'hata';
+    $('cevap').textContent = 'Eşik 0,05 ile 2,00 g arasında olmalı. Komut gönderilmedi.';
+    return;
+  }
+  komutGonder('esik:' + deger.toFixed(2));
+});
+
+$('cikis').addEventListener('click', () => {
+  if (istemci) istemci.end(true);
+  istemci = null;
+  $('panel').hidden = true;
+  $('giris').hidden = false;
+  $('girisDugme').disabled = false;
+  $('girisDugme').textContent = 'Bağlan';
+  pill('baglantiPill', 'baglantiYazi', 'wait', 'Panel bağlı değil');
+});
+
+setInterval(() => {
+  if (!sonVeriZamani) return;
+  const sn = Math.round((Date.now() - sonVeriZamani) / 1000);
+  const eski = sn > 15;
+  $('tazelik').classList.toggle('eski', eski);
+  $('tazelik').textContent = eski
+    ? 'Uyarı: ' + sn + ' saniyedir kutudan yeni ölçüm gelmedi. Değerler güncel olmayabilir.'
+    : 'Son ölçüm ' + sn + ' saniye önce geldi.';
+}, 1000);
+
+try {
+  const kayitli = localStorage.getItem('evimKullanici');
+  if (kayitli) $('kullanici').value = kayitli;
+} catch (e) {}
+}
+</script>
+</body>
+</html>
